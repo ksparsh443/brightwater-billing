@@ -4,7 +4,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>2.2.11.RELEASE</version>
+    <version>4.2.1</version>
   </parent>
   <groupId>example.brightwater</groupId>
   <artifactId>brightwater-billing</artifactId>
@@ -18,6 +18,46 @@
   </modules>
 
   <properties>
-    <java.version>1.8</java.version>
+    <java.version>21</java.version>
+    <shedlock.version>7.13.0</shedlock.version>
+    <dependency-check.version>13.1.0</dependency-check.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>net.javacrumbs.shedlock</groupId>
+        <artifactId>shedlock-bom</artifactId>
+        <version>${shedlock.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <profiles>
+    <!-- Dependency vulnerability scan: mvn -P security-scan verify (fails on CVSS >= 7). -->
+    <profile>
+      <id>security-scan</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.owasp</groupId>
+            <artifactId>dependency-check-maven</artifactId>
+            <version>${dependency-check.version}</version>
+            <configuration>
+              <failBuildOnCVSS>7</failBuildOnCVSS>
+            </configuration>
+            <executions>
+              <execution>
+                <goals>
+                  <goal>aggregate</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
