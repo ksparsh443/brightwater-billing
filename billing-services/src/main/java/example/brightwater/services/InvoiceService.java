@@ -44,8 +44,11 @@ public class InvoiceService {
 
     public String pay(long invoiceId, String cardToken) throws Exception {
         Map<String, Object> invoice = invoices.findById(invoiceId);
+        if (!"OPEN".equals(invoice.get("status"))) {
+            throw new IllegalStateException("Invoice is not open for payment.");
+        }
         Map<String, Object> customer = customers.findById(((Number) invoice.get("customer_id")).longValue());
-        LOG.info("Payment for invoice {} by {} of {}", invoiceId, customer.get("full_name"), customer.get("address"));
+        LOG.info("Payment for invoice {} by customer {}", invoiceId, customer.get("customer_id"));
         String reference = payments.charge(cardToken, (BigDecimal) invoice.get("amount"));
         invoices.markPaid(invoiceId, reference);
         return reference;
