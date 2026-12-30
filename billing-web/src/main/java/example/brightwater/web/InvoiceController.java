@@ -103,7 +103,7 @@ public class InvoiceController {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<String> conflict(IllegalStateException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body("The request could not be completed.");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -43,8 +43,12 @@ public class InvoiceService {
         int created = 0;
         for (Map<String, Object> reading : invoices.readingsFor(period)) {
             BigDecimal cubicMetres = (BigDecimal) reading.get("cubic_metres");
-            created += invoices.insert(((Number) reading.get("customer_id")).longValue(), period, cubicMetres,
-                    TariffCalculator.amount(cubicMetres));
+            long customerId = ((Number) reading.get("customer_id")).longValue();
+            try {
+                created += invoices.insert(customerId, period, cubicMetres, TariffCalculator.amount(cubicMetres));
+            } catch (RuntimeException e) {
+                LOG.error("Invoice for customer {} in {} not created", customerId, period, e);
+            }
         }
         return created;
     }
@@ -61,7 +65,7 @@ public class InvoiceService {
             throw new InvoiceNotFoundException(invoiceId);
         }
         if (customerOf(invoice) != signedInCustomerId) {
-            throw new NotOwnerException();
+            throw new InvoiceNotFoundException(invoiceId);
         }
         if (!invoices.claimForPayment(invoiceId, signedInCustomerId)) {
             throw new IllegalStateException("Invoice is not open for payment.");
