@@ -1,0 +1,101 @@
+#cloud-config
+# Prepares an application VM: Java 21, the service account, configuration, and a unit that loads the secrets from
+# Key Vault with the VM's managed identity before the application starts. The jar itself is copied by
+# deploy/release.sh to /opt/brightwater/billing-web-5.2.0.jar.
+package_update: true
+package_upgrade: true
+packages:
+  - openjdk-21-jre-headless
+  - curl
+  - jq
+
+users:
+  - default
+  - name: brightwater
+    system: true
+    shell: /usr/sbin/nologin
+    lock_passwd: true
+
+write_files:
+  # Non-secret settings. Spring Boot maps PAYMENTS_URL to payments.url.
+  - path: /etc/brightwater/billing.env
+    permissions: "0644"
+    content: |
+      DB_HOST=${db_host}
+      DB_NAME=${db_name}
+      DB_USERNAME=${db_username}
+      OIDC_ISSUER_URI=${oidc_issuer_uri}
+      OIDC_AUDIENCE=${oidc_audience}
+      CUSTOMER_ID_CLAIM=${customer_id_claim}
+      PAYMENTS_URL=${payments_url}
+      INVOICES_OUTPUT_DIR=/var/brightwater/invoices
+
+  - path: /opt/brightwater/fetch-secrets.sh
+    permissions: "0750"
+    content: |
+      #!/bin/sh
+      # Reads the application secrets from Key Vault with the VM's managed identity into a root-owned tmpfs file.
+      set -eu
+      VAULT="${key_vault_uri}"
+      TOKEN=$(curl -sf -H Metadata:true \
+        "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https%3A%2F%2Fvault.azure.net" \
+        | jq -r .access_token)
+      secret() {
+        curl -sf -H "Authorization: Bearer $TOKEN" "$VAULT""secrets/$1?api-version=7.4" | jq -er .value
+      }
+      install -d -m 0750 -o root -g brightwater /run/brightwater
+      umask 027
+      OUT=/run/brightwater/secrets.env
+      DB_PASSWORD=$(secret db-password)
+      PAYMENTS_API_KEY=$(secret payments-api-key)
+      PAYMENTS_CALLBACK_SECRET=$(secret payments-callback-secret)
+      {
+        printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+        printf 'PAYMENTS_API_KEY=%s\n' "$PAYMENTS_API_KEY"
+        printf 'PAYMENTS_CALLBACK_SECRET=%s\n' "$PAYMENTS_CALLBACK_SECRET"
+      } > "$OUT.tmp"
+      chgrp brightwater "$OUT.tmp"
+      mv "$OUT.tmp" "$OUT"
+
+  - path: /etc/systemd/system/brightwater-secrets.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Brightwater billing secrets from Key Vault
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/opt/brightwater/fetch-secrets.sh
+
+  - path: /etc/systemd/system/brightwater-billing.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Brightwater billing
+      Requires=brightwater-secrets.service
+      After=network-online.target brightwater-secrets.service
+
+      [Service]
+      User=brightwater
+      EnvironmentFile=/etc/brightwater/billing.env
+      EnvironmentFile=/run/brightwater/secrets.env
+      ExecStart=/usr/bin/java -Xmx1g -jar /opt/brightwater/billing-web-5.2.0.jar
+      Restart=always
+      RestartSec=10
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ProtectHome=yes
+      PrivateTmp=yes
+      ReadWritePaths=/var/brightwater/invoices
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - install -d -m 0755 -o root -g root /opt/brightwater
+  - install -d -m 0750 -o brightwater -g brightwater /var/brightwater/invoices
+  - systemctl daemon-reload
+  - systemctl enable brightwater-billing.service

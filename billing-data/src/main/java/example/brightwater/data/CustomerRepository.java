@@ -22,4 +22,9 @@ public class CustomerRepository {
     public Map<String, Object> findById(long id) {
         return jdbc.queryForMap("SELECT customer_id, full_name, email, address FROM customers WHERE customer_id = ?", id);
     }
+
+    /** Stores a new password hash, for example when a legacy hash is upgraded to bcrypt after a successful login. */
+    public void updatePasswordHash(long customerId, String passwordHash) {
+        jdbc.update("UPDATE customers SET password_hash = ? WHERE customer_id = ?", passwordHash, customerId);
+    }
 }

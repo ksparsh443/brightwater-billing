@@ -1,0 +1,8 @@
+subscription_id              = "00000000-0000-0000-0000-000000000000"
+location                     = "westeurope"
+prefix                       = "bwbilling"
+admin_ssh_public_key         = "ssh-ed25519 AAAA... deploy@brightwater"
+tls_certificate_secret_id    = "https://kv-certs.vault.azure.net/secrets/billing-tls"
+tls_certificate_key_vault_id = "/subscriptions/.../resourceGroups/rg-certs/providers/Microsoft.KeyVault/vaults/kv-certs"
+oidc_issuer_uri              = "https://login.microsoftonline.com/<tenant-id>/v2.0"
+oidc_audience                = "api://brightwater-billing"
