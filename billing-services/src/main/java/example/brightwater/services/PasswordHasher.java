@@ -10,7 +10,7 @@ public final class PasswordHasher {
 
     /** Unsalted SHA-1. */
     public static String hash(String password) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-1");
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
         StringBuilder hex = new StringBuilder();
         for (byte b : digest.digest(password.getBytes("UTF-8"))) {
             hex.append(String.format("%02x", b));

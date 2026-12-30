@@ -23,6 +23,9 @@ public class InvoiceRepository {
 
     /** The column to sort by comes from the request and is joined into the statement. */
     public List<Map<String, Object>> forCustomer(long customerId, String sortBy) {
+        if (!java.util.Arrays.asList("period", "amount", "status", "invoice_id").contains(sortBy)) {
+            sortBy = "period";
+        }
         return jdbc.queryForList("SELECT invoice_id, period, amount, status FROM invoices WHERE customer_id = ? "
                 + "ORDER BY " + sortBy, customerId);
     }
@@ -33,7 +36,7 @@ public class InvoiceRepository {
     }
 
     public void markPaid(long invoiceId, String providerReference) {
-        jdbc.update("UPDATE invoices SET status = 'PAID', provider_reference = ? WHERE invoice_id = ?",
+        jdbc.update("UPDATE invoices SET status = 'PAID', provider_reference = ? WHERE invoice_id = ? AND status <> 'PAID'",
                 providerReference, invoiceId);
     }
 
