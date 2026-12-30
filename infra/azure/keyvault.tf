@@ -9,7 +9,7 @@ resource "azurerm_key_vault" "main" {
   sku_name                   = "standard"
   enable_rbac_authorization  = true
   purge_protection_enabled   = true
-  soft_delete_retention_days = 30
+  soft_delete_retention_days = 90
   tags                       = var.tags
 }
 
