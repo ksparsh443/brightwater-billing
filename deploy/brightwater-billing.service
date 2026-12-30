@@ -1,0 +1,12 @@
+[Unit]
+Description=Brightwater billing
+After=network.target
+
+[Service]
+User=root
+EnvironmentFile=/etc/brightwater/billing.env
+ExecStart=/usr/bin/java -Xmx1g -jar /opt/brightwater/billing-web-5.2.0.jar
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
